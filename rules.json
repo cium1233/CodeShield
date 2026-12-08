@@ -1,0 +1,2863 @@
+{
+  "meta": {
+    "version": "0.3.0",
+    "description": "码盾 CLI 版规则表：污点型 sink（反序列化/命令注入/SSTI/SQL注入/SSRF/路径穿越），Web/CLI/环境/文件网络/数据库 source，路径/HTML/数值/安全加载/白名单 sanitizer；弱哈希/弱随机/代码注入/凭证/安全配置/健壮性等纯规则型检测器在 engine.py 内置规则表。",
+    "confidence_note": "A=核心入口保证准确；B=参数敏感型需对照文档核；C=冷门封装 API，默认关闭。"
+  },
+  "sinks": [
+    {
+      "id": "deser.pickle.loads",
+      "vuln": "反序列化",
+      "pattern": "pickle.loads",
+      "confidence": "A",
+      "level": "严重",
+      "label": "pickle.loads 反序列化不可信数据",
+      "advice": "pickle 反序列化可执行任意代码，禁止解析不可信数据；如必须用，改用白名单校验或 JSON。"
+    },
+    {
+      "id": "deser.pickle.load",
+      "vuln": "反序列化",
+      "pattern": "pickle.load",
+      "confidence": "A",
+      "level": "严重",
+      "label": "pickle.load 从文件流反序列化",
+      "advice": "禁止从不可信来源读取 pickle 流。"
+    },
+    {
+      "id": "deser.cPickle.loads",
+      "vuln": "反序列化",
+      "pattern": "cPickle.loads",
+      "confidence": "A",
+      "level": "严重",
+      "label": "cPickle.loads 反序列化",
+      "advice": "cPickle 与 pickle 风险相同，禁止解析不可信数据。"
+    },
+    {
+      "id": "deser.cPickle.load",
+      "vuln": "反序列化",
+      "pattern": "cPickle.load",
+      "confidence": "A",
+      "level": "严重",
+      "label": "cPickle.load 反序列化",
+      "advice": "禁止从不可信来源读取 cPickle 流。"
+    },
+    {
+      "id": "deser.dill.loads",
+      "vuln": "反序列化",
+      "pattern": "dill.loads",
+      "confidence": "B",
+      "level": "严重",
+      "label": "dill.loads 反序列化",
+      "advice": "dill 支持序列化更多 Python 对象，反序列化风险高于 pickle。"
+    },
+    {
+      "id": "deser.dill.load",
+      "vuln": "反序列化",
+      "pattern": "dill.load",
+      "confidence": "B",
+      "level": "严重",
+      "label": "dill.load 反序列化",
+      "advice": "禁止从不可信来源读取 dill 流。"
+    },
+    {
+      "id": "deser.cloudpickle.loads",
+      "vuln": "反序列化",
+      "pattern": "cloudpickle.loads",
+      "confidence": "B",
+      "level": "严重",
+      "label": "cloudpickle.loads 反序列化",
+      "advice": "cloudpickle 常用于分布式任务传输对象，跨信任边界反序列化需谨慎。"
+    },
+    {
+      "id": "deser.jsonpickle.decode",
+      "vuln": "反序列化",
+      "pattern": "jsonpickle.decode",
+      "confidence": "B",
+      "level": "高",
+      "label": "jsonpickle.decode 还原任意对象",
+      "advice": "jsonpickle 可还原任意 Python 对象，避免解码不可信 JSON。"
+    },
+    {
+      "id": "deser.shelve.load",
+      "vuln": "反序列化",
+      "pattern": "shelve.open",
+      "confidence": "B",
+      "level": "高",
+      "label": "shelve 打开持久化字典",
+      "advice": "shelve 底层使用 pickle，数据库文件不可信时存在反序列化风险。"
+    },
+    {
+      "id": "deser.marshal.loads",
+      "vuln": "反序列化",
+      "pattern": "marshal.loads",
+      "confidence": "B",
+      "level": "高",
+      "label": "marshal.loads 反序列化字节码",
+      "advice": "marshal 不保证跨版本兼容，且不可信字节码存在执行风险。"
+    },
+    {
+      "id": "deser.marshal.load",
+      "vuln": "反序列化",
+      "pattern": "marshal.load",
+      "confidence": "B",
+      "level": "高",
+      "label": "marshal.load 反序列化字节码",
+      "advice": "禁止从不可信来源读取 marshal 数据。"
+    },
+    {
+      "id": "deser.joblib.load",
+      "vuln": "反序列化",
+      "pattern": "joblib.load",
+      "confidence": "B",
+      "level": "高",
+      "label": "joblib.load 加载模型/数据",
+      "advice": "joblib 模型文件可能含 Python 对象，仅加载可信来源的模型。"
+    },
+    {
+      "id": "deser.torch.load",
+      "vuln": "反序列化",
+      "pattern": "torch.load",
+      "confidence": "B",
+      "level": "高",
+      "label": "torch.load 加载权重/模型",
+      "advice": "PyTorch 建议 weights_only=True；不可信模型文件存在反序列化风险。"
+    },
+    {
+      "id": "deser.numpy.load",
+      "vuln": "反序列化",
+      "pattern": "numpy.load",
+      "confidence": "C",
+      "level": "中",
+      "label": "numpy.load 加载 .npy/.npz",
+      "advice": "numpy.load 允许 pickle 对象数组，不可信文件需 allow_pickle=False。"
+    },
+    {
+      "id": "deser.pandas.read_pickle",
+      "vuln": "反序列化",
+      "pattern": "pandas.read_pickle",
+      "confidence": "B",
+      "level": "高",
+      "label": "pandas.read_pickle 读取序列化数据",
+      "advice": "read_pickle 底层为 pickle，禁止读取不可信文件。"
+    },
+    {
+      "id": "deser.yaml.load",
+      "vuln": "反序列化",
+      "pattern": "yaml.load",
+      "confidence": "A",
+      "level": "高",
+      "label": "yaml.load 未指定安全 Loader",
+      "advice": "改用 yaml.safe_load；默认 Loader 可实例化任意 Python 对象。"
+    },
+    {
+      "id": "deser.yaml.unsafe_load",
+      "vuln": "反序列化",
+      "pattern": "yaml.unsafe_load",
+      "confidence": "A",
+      "level": "高",
+      "label": "yaml.unsafe_load 显式不安全加载",
+      "advice": "unsafe_load 等价于默认 Loader，禁止解析不可信 YAML。"
+    },
+    {
+      "id": "deser.ruamel.yaml.load",
+      "vuln": "反序列化",
+      "pattern": "ruamel.yaml.load",
+      "confidence": "B",
+      "level": "高",
+      "label": "ruamel.yaml.load 加载 YAML",
+      "advice": "ruamel.yaml 默认支持任意对象标签，不可信输入需用 safe_load。"
+    },
+    {
+      "id": "deser.msgpack.unpackb",
+      "vuln": "反序列化",
+      "pattern": "msgpack.unpackb",
+      "confidence": "C",
+      "level": "中",
+      "label": "msgpack.unpackb 解包二进制",
+      "advice": "msgpack 可还原扩展类型，不可信数据需关闭 object_hook 扩展。"
+    },
+    {
+      "id": "deser.msgpack.unpack",
+      "vuln": "反序列化",
+      "pattern": "msgpack.unpack",
+      "confidence": "C",
+      "level": "中",
+      "label": "msgpack.unpack 解包流",
+      "advice": "同上，注意扩展类型还原风险。"
+    },
+    {
+      "id": "deser.xml.etree.parse",
+      "vuln": "反序列化",
+      "pattern": "xml.etree.ElementTree.parse",
+      "confidence": "C",
+      "level": "中",
+      "label": "ElementTree 解析 XML（XXE 风险）",
+      "advice": "ElementTree 对外部实体支持有限，但不可信 XML 仍建议用 defusedxml。"
+    },
+    {
+      "id": "deser.lxml.etree.parse",
+      "vuln": "反序列化",
+      "pattern": "lxml.etree.parse",
+      "confidence": "B",
+      "level": "高",
+      "label": "lxml 解析 XML（XXE/实体扩展风险）",
+      "advice": "lxml 默认解析外部实体，不可信 XML 需禁用 DTD 或用 defusedxml。"
+    },
+    {
+      "id": "deser.lxml.etree.fromstring",
+      "vuln": "反序列化",
+      "pattern": "lxml.etree.fromstring",
+      "confidence": "B",
+      "level": "高",
+      "label": "lxml.fromstring 解析 XML 字符串",
+      "advice": "同上，注意 XXE 与 billion laughs 攻击。"
+    },
+    {
+      "id": "deser.pickle.Unpickler",
+      "vuln": "反序列化",
+      "pattern": "pickle.Unpickler",
+      "confidence": "B",
+      "level": "严重",
+      "label": "pickle.Unpickler 自定义反序列化器",
+      "advice": "Unpickler 子类重写 find_class 仍可实例化任意类，不可信流禁止使用。"
+    },
+    {
+      "id": "deser.pickle.Unpickler.load",
+      "vuln": "反序列化",
+      "pattern": "pickle.Unpickler.load",
+      "confidence": "B",
+      "level": "严重",
+      "label": "Unpickler.load 反序列化",
+      "advice": "同上。"
+    },
+    {
+      "id": "deser.yaml.load_all",
+      "vuln": "反序列化",
+      "pattern": "yaml.load_all",
+      "confidence": "B",
+      "level": "高",
+      "label": "yaml.load_all 多文档加载",
+      "advice": "未指定 SafeLoader 时与 yaml.load 风险相同。"
+    },
+    {
+      "id": "deser.yaml.compose",
+      "vuln": "反序列化",
+      "pattern": "yaml.compose",
+      "confidence": "C",
+      "level": "中",
+      "label": "yaml.compose 构造节点树",
+      "advice": "默认 Loader 可解析不可信标签。"
+    },
+    {
+      "id": "deser.ruamel.yaml.load_all",
+      "vuln": "反序列化",
+      "pattern": "ruamel.yaml.load_all",
+      "confidence": "C",
+      "level": "中",
+      "label": "ruamel.yaml.load_all 多文档加载",
+      "advice": "同上，注意任意对象标签。"
+    },
+    {
+      "id": "deser.msgpack.Unpacker",
+      "vuln": "反序列化",
+      "pattern": "msgpack.Unpacker",
+      "confidence": "C",
+      "level": "中",
+      "label": "msgpack.Unpacker 增量解包",
+      "advice": "注意扩展类型还原风险。"
+    },
+    {
+      "id": "deser.shelve.Shelf",
+      "vuln": "反序列化",
+      "pattern": "shelve.Shelf",
+      "confidence": "C",
+      "level": "中",
+      "label": "shelve.Shelf 持久化字典",
+      "advice": "底层 pickle，数据库不可信时存在风险。"
+    },
+    {
+      "id": "deser.jsonpickle.unpickle",
+      "vuln": "反序列化",
+      "pattern": "jsonpickle.unpickle",
+      "confidence": "C",
+      "level": "中",
+      "label": "jsonpickle.unpickle 还原对象",
+      "advice": "可还原任意 Python 对象，避免处理不可信 JSON。"
+    },
+    {
+      "id": "deser.cloudpickle.load",
+      "vuln": "反序列化",
+      "pattern": "cloudpickle.load",
+      "confidence": "C",
+      "level": "中",
+      "label": "cloudpickle.load 反序列化",
+      "advice": "跨信任边界加载需谨慎。"
+    },
+    {
+      "id": "deser.dill.Unpickler",
+      "vuln": "反序列化",
+      "pattern": "dill.Unpickler",
+      "confidence": "C",
+      "level": "中",
+      "label": "dill.Unpickler 反序列化器",
+      "advice": "dill 支持更多对象类型，风险高于 pickle。"
+    },
+    {
+      "id": "deser.joblib.loads",
+      "vuln": "反序列化",
+      "pattern": "joblib.loads",
+      "confidence": "C",
+      "level": "中",
+      "label": "joblib.loads 反序列化",
+      "advice": "仅加载可信来源数据。"
+    },
+    {
+      "id": "deser.numpy.frombuffer",
+      "vuln": "反序列化",
+      "pattern": "numpy.frombuffer",
+      "confidence": "C",
+      "level": "低",
+      "label": "numpy.frombuffer 构造数组",
+      "advice": "一般不触发对象还原，低风险占位。"
+    },
+    {
+      "id": "deser.pandas.read_pickle_buffer",
+      "vuln": "反序列化",
+      "pattern": "pandas.read_pickle",
+      "confidence": "C",
+      "level": "中",
+      "label": "pandas.read_pickle 缓冲读取",
+      "advice": "同 read_pickle，禁止不可信输入。"
+    },
+    {
+      "id": "deser.xml.etree.fromstring",
+      "vuln": "反序列化",
+      "pattern": "xml.etree.ElementTree.fromstring",
+      "confidence": "C",
+      "level": "低",
+      "label": "ElementTree.fromstring 解析 XML 字符串",
+      "advice": "ElementTree 外部实体支持有限，不可信 XML 建议 defusedxml。"
+    },
+    {
+      "id": "deser.lxml.objectify.fromstring",
+      "vuln": "反序列化",
+      "pattern": "lxml.objectify.fromstring",
+      "confidence": "C",
+      "level": "中",
+      "label": "lxml.objectify.fromstring",
+      "advice": "objectify 可把 XML 元素映射为 Python 对象，注意不可信输入。"
+    },
+    {
+      "id": "deser.shelve.get",
+      "vuln": "反序列化",
+      "pattern": "shelve.Shelf.get",
+      "confidence": "C",
+      "level": "低",
+      "label": "shelve.Shelf.get 取值",
+      "advice": "取出的值经 pickle 反序列化，数据库不可信时存在风险。"
+    },
+    {
+      "id": "deser.dbm.open",
+      "vuln": "反序列化",
+      "pattern": "dbm.open",
+      "confidence": "C",
+      "level": "低",
+      "label": "dbm.open 数据库",
+      "advice": "dbm 本身存字节，上层若用 pickle 封装需注意。"
+    },
+    {
+      "id": "deser.yaml.full_load",
+      "vuln": "反序列化",
+      "pattern": "yaml.full_load",
+      "confidence": "B",
+      "level": "高",
+      "label": "yaml.full_load 全量加载",
+      "advice": "full_load 等价不安全 Loader，避免不可信 YAML。"
+    },
+    {
+      "id": "deser.yaml.unsafe_load_all",
+      "vuln": "反序列化",
+      "pattern": "yaml.unsafe_load_all",
+      "confidence": "C",
+      "level": "中",
+      "label": "yaml.unsafe_load_all 多文档不安全加载",
+      "advice": "同上。"
+    },
+    {
+      "id": "deser.xml.sax.parse",
+      "vuln": "反序列化",
+      "pattern": "xml.sax.parse",
+      "confidence": "C",
+      "level": "中",
+      "label": "xml.sax.parse SAX 解析",
+      "advice": "SAX 解析器默认启用外部实体，不可信 XML 需禁用 DTD。"
+    },
+    {
+      "id": "deser.xml.sax.parseString",
+      "vuln": "反序列化",
+      "pattern": "xml.sax.parseString",
+      "confidence": "C",
+      "level": "中",
+      "label": "xml.sax.parseString",
+      "advice": "同上。"
+    },
+    {
+      "id": "deser.xml.dom.minidom.parse",
+      "vuln": "反序列化",
+      "pattern": "xml.dom.minidom.parse",
+      "confidence": "C",
+      "level": "低",
+      "label": "minidom.parse 解析 XML",
+      "advice": "minidom 外部实体支持有限，仍建议 defusedxml。"
+    },
+    {
+      "id": "deser.xml.dom.pulldom.parse",
+      "vuln": "反序列化",
+      "pattern": "xml.dom.pulldom.parse",
+      "confidence": "C",
+      "level": "低",
+      "label": "pulldom.parse 解析 XML",
+      "advice": "同上。"
+    },
+    {
+      "id": "deser.pyspark.SparkContext.pickleFile",
+      "vuln": "反序列化",
+      "pattern": "pyspark.SparkContext.pickleFile",
+      "confidence": "C",
+      "level": "中",
+      "label": "Spark pickleFile 读取序列化数据",
+      "advice": "分布式场景下加载不可信 pickle 数据风险高。"
+    },
+    {
+      "id": "deser.joblib.dump",
+      "vuln": "反序列化",
+      "pattern": "joblib.dump",
+      "confidence": "C",
+      "level": "低",
+      "label": "joblib.dump 写出（反向操作占位）",
+      "advice": "写出方向一般安全，记录以完善库矩阵。"
+    },
+    {
+      "id": "deser.pickle.dump",
+      "vuln": "反序列化",
+      "pattern": "pickle.dump",
+      "confidence": "C",
+      "level": "低",
+      "label": "pickle.dump 写出（反向操作占位）",
+      "advice": "写出方向一般安全，记录以完善库矩阵。"
+    },
+    {
+      "id": "deser.marshal.dump",
+      "vuln": "反序列化",
+      "pattern": "marshal.dump",
+      "confidence": "C",
+      "level": "低",
+      "label": "marshal.dump 写出（反向操作占位）",
+      "advice": "写出方向一般安全。"
+    },
+    {
+      "id": "deser.pickle.Unpickler.find_class",
+      "vuln": "反序列化",
+      "pattern": "pickle.Unpickler.find_class",
+      "confidence": "C",
+      "level": "中",
+      "label": "Unpickler.find_class 类解析钩子",
+      "advice": "重写此钩子若未做白名单仍可实例化任意类。"
+    },
+    {
+      "id": "deser.msgpack.packb",
+      "vuln": "反序列化",
+      "pattern": "msgpack.packb",
+      "confidence": "C",
+      "level": "低",
+      "label": "msgpack.packb 写出（反向操作占位）",
+      "advice": "写出方向一般安全。"
+    },
+    {
+      "id": "deser.yaml.dump",
+      "vuln": "反序列化",
+      "pattern": "yaml.dump",
+      "confidence": "C",
+      "level": "低",
+      "label": "yaml.dump 写出（反向操作占位）",
+      "advice": "写出方向一般安全。"
+    },
+    {
+      "id": "deser.xml.sax.handler",
+      "vuln": "反序列化",
+      "pattern": "xml.sax.handler.ContentHandler",
+      "confidence": "C",
+      "level": "低",
+      "label": "SAX ContentHandler（占位）",
+      "advice": "解析回调，记录以完善矩阵。"
+    },
+    {
+      "id": "deser.cloudpickle.dumps",
+      "vuln": "反序列化",
+      "pattern": "cloudpickle.dumps",
+      "confidence": "C",
+      "level": "低",
+      "label": "cloudpickle.dumps 写出（反向占位）",
+      "advice": "写出方向一般安全。"
+    },
+    {
+      "id": "cmd.os.system",
+      "vuln": "命令注入",
+      "pattern": "os.system",
+      "confidence": "A",
+      "level": "高",
+      "label": "os.system 执行 shell 命令",
+      "advice": "避免 os.system，改用 subprocess.run 并传参数列表、shell=False。"
+    },
+    {
+      "id": "cmd.os.popen",
+      "vuln": "命令注入",
+      "pattern": "os.popen",
+      "confidence": "A",
+      "level": "高",
+      "label": "os.popen 执行 shell 命令",
+      "advice": "os.popen 走 /bin/sh，参数拼接存在注入风险。"
+    },
+    {
+      "id": "cmd.os.spawnl",
+      "vuln": "命令注入",
+      "pattern": "os.spawnl",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnl 启动进程",
+      "advice": "校验命令路径与参数，避免传入拼接的不可信字符串。"
+    },
+    {
+      "id": "cmd.os.spawnle",
+      "vuln": "命令注入",
+      "pattern": "os.spawnle",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnle 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.spawnlp",
+      "vuln": "命令注入",
+      "pattern": "os.spawnlp",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnlp 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.spawnlpe",
+      "vuln": "命令注入",
+      "pattern": "os.spawnlpe",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnlpe 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.spawnv",
+      "vuln": "命令注入",
+      "pattern": "os.spawnv",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnv 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.spawnve",
+      "vuln": "命令注入",
+      "pattern": "os.spawnve",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnve 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.spawnvp",
+      "vuln": "命令注入",
+      "pattern": "os.spawnvp",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnvp 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.spawnvpe",
+      "vuln": "命令注入",
+      "pattern": "os.spawnvpe",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.spawnvpe 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.execv",
+      "vuln": "命令注入",
+      "pattern": "os.execv",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.execv 替换进程映像",
+      "advice": "校验可执行文件路径与参数列表。"
+    },
+    {
+      "id": "cmd.os.execve",
+      "vuln": "命令注入",
+      "pattern": "os.execve",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.execve 替换进程映像",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.execvp",
+      "vuln": "命令注入",
+      "pattern": "os.execvp",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.execvp 替换进程映像",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.execvpe",
+      "vuln": "命令注入",
+      "pattern": "os.execvpe",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.execvpe 替换进程映像",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.execl",
+      "vuln": "命令注入",
+      "pattern": "os.execl",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.execl 替换进程映像",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.execlp",
+      "vuln": "命令注入",
+      "pattern": "os.execlp",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.execlp 替换进程映像",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.subprocess.run.shell",
+      "vuln": "命令注入",
+      "pattern": "subprocess.run",
+      "confidence": "B",
+      "level": "高",
+      "label": "subprocess.run（需确认 shell 参数）",
+      "advice": "shell=True 时命令字符串经 /bin/sh 解析，存在注入；优先 shell=False + 参数列表。"
+    },
+    {
+      "id": "cmd.subprocess.Popen.shell",
+      "vuln": "命令注入",
+      "pattern": "subprocess.Popen",
+      "confidence": "B",
+      "level": "高",
+      "label": "subprocess.Popen（需确认 shell 参数）",
+      "advice": "同上，Popen 的 shell=True 同样存在注入风险。"
+    },
+    {
+      "id": "cmd.subprocess.call.shell",
+      "vuln": "命令注入",
+      "pattern": "subprocess.call",
+      "confidence": "B",
+      "level": "高",
+      "label": "subprocess.call（需确认 shell 参数）",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.subprocess.check_output.shell",
+      "vuln": "命令注入",
+      "pattern": "subprocess.check_output",
+      "confidence": "B",
+      "level": "高",
+      "label": "subprocess.check_output（需确认 shell 参数）",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.subprocess.check_call.shell",
+      "vuln": "命令注入",
+      "pattern": "subprocess.check_call",
+      "confidence": "B",
+      "level": "高",
+      "label": "subprocess.check_call（需确认 shell 参数）",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.pty.spawn",
+      "vuln": "命令注入",
+      "pattern": "pty.spawn",
+      "confidence": "C",
+      "level": "中",
+      "label": "pty.spawn 启动子进程",
+      "advice": "校验传入的命令程序与参数。"
+    },
+    {
+      "id": "cmd.asyncio.create_subprocess_shell",
+      "vuln": "命令注入",
+      "pattern": "asyncio.create_subprocess_shell",
+      "confidence": "B",
+      "level": "高",
+      "label": "asyncio shell 子进程",
+      "advice": "该接口走 shell 解析，避免拼接不可信字符串；改用 create_subprocess_exec。"
+    },
+    {
+      "id": "cmd.asyncio.subprocess.create_subprocess_shell",
+      "vuln": "命令注入",
+      "pattern": "asyncio.subprocess.create_subprocess_shell",
+      "confidence": "C",
+      "level": "中",
+      "label": "asyncio.subprocess shell 子进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.sh.Command",
+      "vuln": "命令注入",
+      "pattern": "sh.Command",
+      "confidence": "C",
+      "level": "中",
+      "label": "sh 库命令封装",
+      "advice": "sh 库参数会被拼接执行，不可信参数需转义或用列表传参。"
+    },
+    {
+      "id": "cmd.plumbum.cmd",
+      "vuln": "命令注入",
+      "pattern": "plumbum.cmd",
+      "confidence": "C",
+      "level": "中",
+      "label": "plumbum 命令封装",
+      "advice": "plumbum 管道参数需校验，避免 shell 拼接。"
+    },
+    {
+      "id": "cmd.fabric.api.run",
+      "vuln": "命令注入",
+      "pattern": "fabric.api.run",
+      "confidence": "C",
+      "level": "中",
+      "label": "fabric 远程执行命令",
+      "advice": "远程命令拼接存在注入，参数需白名单校验。"
+    },
+    {
+      "id": "cmd.invoke.run",
+      "vuln": "命令注入",
+      "pattern": "invoke.run",
+      "confidence": "C",
+      "level": "中",
+      "label": "invoke 本地执行命令",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.pexpect.run",
+      "vuln": "命令注入",
+      "pattern": "pexpect.run",
+      "confidence": "C",
+      "level": "中",
+      "label": "pexpect.run 启动交互程序",
+      "advice": "校验程序路径，避免命令字符串拼接。"
+    },
+    {
+      "id": "cmd.paramiko.exec_command",
+      "vuln": "命令注入",
+      "pattern": "paramiko.Channel.exec_command",
+      "confidence": "C",
+      "level": "中",
+      "label": "paramiko 远程执行命令",
+      "advice": "远程 shell 命令需严格校验，避免注入。"
+    },
+    {
+      "id": "cmd.docker.containers.run",
+      "vuln": "命令注入",
+      "pattern": "docker.containers.run",
+      "confidence": "C",
+      "level": "中",
+      "label": "Docker 容器启动命令",
+      "advice": "entrypoint/cmd 参数不可信时存在容器内命令执行风险。"
+    },
+    {
+      "id": "cmd.fabric.connection.run",
+      "vuln": "命令注入",
+      "pattern": "fabric.connection.Connection.run",
+      "confidence": "C",
+      "level": "中",
+      "label": "fabric Connection.run 远程执行",
+      "advice": "远程命令拼接存在注入，参数需白名单校验。"
+    },
+    {
+      "id": "cmd.fabric.connection.sudo",
+      "vuln": "命令注入",
+      "pattern": "fabric.connection.Connection.sudo",
+      "confidence": "C",
+      "level": "中",
+      "label": "fabric Connection.sudo 远程执行",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.paramiko.SSHClient.exec_command",
+      "vuln": "命令注入",
+      "pattern": "paramiko.SSHClient.exec_command",
+      "confidence": "C",
+      "level": "中",
+      "label": "paramiko SSHClient.exec_command",
+      "advice": "远程 shell 命令需严格校验。"
+    },
+    {
+      "id": "cmd.pexpect.spawn",
+      "vuln": "命令注入",
+      "pattern": "pexpect.spawn",
+      "confidence": "C",
+      "level": "中",
+      "label": "pexpect.spawn 启动交互程序",
+      "advice": "校验程序路径与参数。"
+    },
+    {
+      "id": "cmd.invoke.context.run",
+      "vuln": "命令注入",
+      "pattern": "invoke.context.Context.run",
+      "confidence": "C",
+      "level": "中",
+      "label": "invoke Context.run 本地执行",
+      "advice": "命令字符串需校验。"
+    },
+    {
+      "id": "cmd.plumbum.local",
+      "vuln": "命令注入",
+      "pattern": "plumbum.local",
+      "confidence": "C",
+      "level": "中",
+      "label": "plumbum 本地命令命名空间",
+      "advice": "不可信参数需转义或列表传参。"
+    },
+    {
+      "id": "cmd.plumbum.SshMachine",
+      "vuln": "命令注入",
+      "pattern": "plumbum.SshMachine",
+      "confidence": "C",
+      "level": "中",
+      "label": "plumbum 远程命令命名空间",
+      "advice": "远程命令拼接需校验。"
+    },
+    {
+      "id": "cmd.sh.joined",
+      "vuln": "命令注入",
+      "pattern": "sh.joined",
+      "confidence": "C",
+      "level": "低",
+      "label": "sh.joined 命令拼接占位",
+      "advice": "占位规则，命中后人工确认。"
+    },
+    {
+      "id": "cmd.subprocess.getoutput",
+      "vuln": "命令注入",
+      "pattern": "subprocess.getoutput",
+      "confidence": "B",
+      "level": "高",
+      "label": "subprocess.getoutput（走 shell）",
+      "advice": "getoutput 等价于 shell=True，避免拼接不可信字符串。"
+    },
+    {
+      "id": "cmd.subprocess.getstatusoutput",
+      "vuln": "命令注入",
+      "pattern": "subprocess.getstatusoutput",
+      "confidence": "B",
+      "level": "高",
+      "label": "subprocess.getstatusoutput（走 shell）",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.asyncio.create_subprocess_exec",
+      "vuln": "命令注入",
+      "pattern": "asyncio.create_subprocess_exec",
+      "confidence": "C",
+      "level": "低",
+      "label": "asyncio exec 子进程（参数列表形式）",
+      "advice": "exec 形式本身不走 shell，但参数仍需校验。"
+    },
+    {
+      "id": "cmd.docker.APIClient.start",
+      "vuln": "命令注入",
+      "pattern": "docker.APIClient.start",
+      "confidence": "C",
+      "level": "低",
+      "label": "Docker APIClient.start 启动容器",
+      "advice": "检查容器配置中的 cmd/entrypoint。"
+    },
+    {
+      "id": "cmd.gevent.subprocess.Popen",
+      "vuln": "命令注入",
+      "pattern": "gevent.subprocess.Popen",
+      "confidence": "C",
+      "level": "低",
+      "label": "gevent 异步子进程",
+      "advice": "同 subprocess.Popen，注意 shell 参数。"
+    },
+    {
+      "id": "cmd.eventlet.subprocess",
+      "vuln": "命令注入",
+      "pattern": "eventlet.processes.subprocess",
+      "confidence": "C",
+      "level": "低",
+      "label": "eventlet 子进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.ctypes.cdll",
+      "vuln": "命令注入",
+      "pattern": "ctypes.CDLL",
+      "confidence": "C",
+      "level": "中",
+      "label": "ctypes.CDLL 加载动态库",
+      "advice": "库路径可控时可加载恶意 so/dll，需校验路径。"
+    },
+    {
+      "id": "cmd.ctypes.windll",
+      "vuln": "命令注入",
+      "pattern": "ctypes.WinDLL",
+      "confidence": "C",
+      "level": "中",
+      "label": "ctypes.WinDLL 加载 DLL",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.ctypes.util.find_library",
+      "vuln": "命令注入",
+      "pattern": "ctypes.util.find_library",
+      "confidence": "C",
+      "level": "低",
+      "label": "find_library 查找库",
+      "advice": "一般安全，占位规则。"
+    },
+    {
+      "id": "cmd.os.fork",
+      "vuln": "命令注入",
+      "pattern": "os.fork",
+      "confidence": "C",
+      "level": "低",
+      "label": "os.fork 创建子进程",
+      "advice": "fork 后子进程执行逻辑需检查命令拼接。"
+    },
+    {
+      "id": "cmd.os.posix_spawn",
+      "vuln": "命令注入",
+      "pattern": "os.posix_spawn",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.posix_spawn 启动进程",
+      "advice": "校验程序路径与 argv 列表。"
+    },
+    {
+      "id": "cmd.os.posix_spawnp",
+      "vuln": "命令注入",
+      "pattern": "os.posix_spawnp",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.posix_spawnp 启动进程",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.pexpect.pxssh",
+      "vuln": "命令注入",
+      "pattern": "pexpect.pxssh.pxssh",
+      "confidence": "C",
+      "level": "低",
+      "label": "pexpect pxssh SSH 会话",
+      "advice": "远程命令需校验。"
+    },
+    {
+      "id": "cmd.netmiko.send_command",
+      "vuln": "命令注入",
+      "pattern": "netmiko.BaseConnection.send_command",
+      "confidence": "C",
+      "level": "低",
+      "label": "netmiko 设备命令下发",
+      "advice": "命令拼接需白名单校验。"
+    },
+    {
+      "id": "cmd.paramiko.invoke_shell",
+      "vuln": "命令注入",
+      "pattern": "paramiko.Channel.invoke_shell",
+      "confidence": "C",
+      "level": "低",
+      "label": "paramiko 交互式 shell",
+      "advice": "写入命令需校验。"
+    },
+    {
+      "id": "cmd.os.popen2",
+      "vuln": "命令注入",
+      "pattern": "os.popen2",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.popen2 执行命令",
+      "advice": "走 shell，参数拼接存在注入。"
+    },
+    {
+      "id": "cmd.os.popen3",
+      "vuln": "命令注入",
+      "pattern": "os.popen3",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.popen3 执行命令",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.os.popen4",
+      "vuln": "命令注入",
+      "pattern": "os.popen4",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.popen4 执行命令",
+      "advice": "同上。"
+    },
+    {
+      "id": "cmd.subprocess.run.exec",
+      "vuln": "命令注入",
+      "pattern": "subprocess.run",
+      "confidence": "C",
+      "level": "低",
+      "label": "subprocess.run exec 形式（参数列表）",
+      "advice": "exec 形式不走 shell，参数仍需校验。"
+    },
+    {
+      "id": "cmd.sh.ssh",
+      "vuln": "命令注入",
+      "pattern": "sh.ssh",
+      "confidence": "C",
+      "level": "低",
+      "label": "sh.ssh 远程执行",
+      "advice": "远程命令参数需校验。"
+    },
+    {
+      "id": "cmd.fabric.group.run",
+      "vuln": "命令注入",
+      "pattern": "fabric.group.Group.run",
+      "confidence": "C",
+      "level": "低",
+      "label": "fabric 批量主机执行",
+      "advice": "命令拼接需白名单校验。"
+    },
+    {
+      "id": "cmd.celery.execute",
+      "vuln": "命令注入",
+      "pattern": "celery.app.task.Task.apply_async",
+      "confidence": "C",
+      "level": "低",
+      "label": "Celery 异步任务派发（占位）",
+      "advice": "任务参数若进入 shell 需检查。"
+    },
+    {
+      "id": "cmd.winreg.reg",
+      "vuln": "命令注入",
+      "pattern": "winreg.OpenKey",
+      "confidence": "C",
+      "level": "低",
+      "label": "winreg 注册表操作（占位）",
+      "advice": "一般不触发命令执行，记录以完善矩阵。"
+    },
+    {
+      "id": "cmd.os.startfile",
+      "vuln": "命令注入",
+      "pattern": "os.startfile",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.startfile 打开文件/程序",
+      "advice": "路径可控时可启动不可信程序，需校验路径。"
+    },
+    {
+      "id": "ssti.jinja2.Template.render",
+      "vuln": "SSTI",
+      "pattern": "jinja2.Template.render",
+      "confidence": "A",
+      "level": "高",
+      "label": "Jinja2 模板渲染",
+      "advice": "若模板字符串本身来自用户输入，可触发 SSTI；模板应硬编码，用户数据走变量传入。"
+    },
+    {
+      "id": "ssti.jinja2.Environment.from_string",
+      "vuln": "SSTI",
+      "pattern": "jinja2.Environment.from_string",
+      "confidence": "A",
+      "level": "高",
+      "instance_method": true,
+      "label": "Jinja2 from_string 编译模板",
+      "advice": "from_string 接收的模板字符串不可信时存在 SSTI。"
+    },
+    {
+      "id": "ssti.flask.render_template_string",
+      "vuln": "SSTI",
+      "pattern": "flask.render_template_string",
+      "confidence": "A",
+      "level": "高",
+      "label": "Flask render_template_string",
+      "advice": "模板参数含用户输入时典型 SSTI 入口；改用 render_template + 模板文件。"
+    },
+    {
+      "id": "ssti.mako.Template.render",
+      "vuln": "SSTI",
+      "pattern": "mako.template.Template.render",
+      "confidence": "B",
+      "level": "高",
+      "label": "Mako 模板渲染",
+      "advice": "Mako 模板可执行 Python 表达式，不可信模板字符串存在代码执行风险。"
+    },
+    {
+      "id": "ssti.mako.Template",
+      "vuln": "SSTI",
+      "pattern": "mako.template.Template",
+      "confidence": "B",
+      "level": "高",
+      "label": "Mako Template 构造",
+      "advice": "构造期编译模板字符串，不可信输入需过滤。"
+    },
+    {
+      "id": "ssti.django.Template.render",
+      "vuln": "SSTI",
+      "pattern": "django.template.Template.render",
+      "confidence": "C",
+      "level": "中",
+      "label": "Django 模板渲染",
+      "advice": "Django 模板默认沙箱较弱，模板字符串来自用户输入时需评估。"
+    },
+    {
+      "id": "ssti.tornado.Template.generate",
+      "vuln": "SSTI",
+      "pattern": "tornado.template.Template.generate",
+      "confidence": "C",
+      "level": "中",
+      "label": "Tornado 模板渲染",
+      "advice": "Tornado 模板表达式可访问对象属性，不可信模板需谨慎。"
+    },
+    {
+      "id": "ssti.chameleon.PageTemplate.render",
+      "vuln": "SSTI",
+      "pattern": "chameleon.PageTemplate.render",
+      "confidence": "C",
+      "level": "中",
+      "label": "Chameleon 模板渲染",
+      "advice": "Chameleon 表达式支持 Python 调用，模板不可信时存在风险。"
+    },
+    {
+      "id": "ssti.jinja2.select_template",
+      "vuln": "SSTI",
+      "pattern": "jinja2.Environment.select_template",
+      "confidence": "B",
+      "level": "高",
+      "label": "Jinja2 select_template 选择模板",
+      "advice": "模板名来自用户输入时可加载不可信模板。"
+    },
+    {
+      "id": "ssti.jinja2.get_template",
+      "vuln": "SSTI",
+      "pattern": "jinja2.Environment.get_template",
+      "confidence": "C",
+      "level": "中",
+      "label": "Jinja2 get_template 按名加载",
+      "advice": "模板名可控时存在路径穿越/模板注入风险。"
+    },
+    {
+      "id": "ssti.jinja2.FileSystemLoader",
+      "vuln": "SSTI",
+      "pattern": "jinja2.FileSystemLoader",
+      "confidence": "C",
+      "level": "低",
+      "label": "Jinja2 FileSystemLoader",
+      "advice": "加载目录需限制在可信模板根内。"
+    },
+    {
+      "id": "ssti.django.Template",
+      "vuln": "SSTI",
+      "pattern": "django.template.Template",
+      "confidence": "C",
+      "level": "中",
+      "label": "Django Template 构造器",
+      "advice": "模板字符串来自用户输入时需评估。"
+    },
+    {
+      "id": "ssti.django.Engine.from_string",
+      "vuln": "SSTI",
+      "pattern": "django.template.engine.Engine.from_string",
+      "confidence": "C",
+      "level": "低",
+      "label": "Django Engine.from_string",
+      "advice": "同上。"
+    },
+    {
+      "id": "ssti.tornado.Template",
+      "vuln": "SSTI",
+      "pattern": "tornado.template.Template",
+      "confidence": "C",
+      "level": "中",
+      "label": "Tornado Template 构造器",
+      "advice": "模板字符串不可信时需谨慎。"
+    },
+    {
+      "id": "ssti.chameleon.PageTemplateFile",
+      "vuln": "SSTI",
+      "pattern": "chameleon.PageTemplateFile",
+      "confidence": "C",
+      "level": "低",
+      "label": "Chameleon PageTemplateFile",
+      "advice": "模板文件路径可控时需校验。"
+    },
+    {
+      "id": "ssti.mako.lookup.get_template",
+      "vuln": "SSTI",
+      "pattern": "mako.lookup.TemplateLookup.get_template",
+      "confidence": "C",
+      "level": "低",
+      "label": "Mako 按名加载模板",
+      "advice": "模板名可控时存在风险。"
+    },
+    {
+      "id": "ssti.flask.render_template",
+      "vuln": "SSTI",
+      "pattern": "flask.render_template",
+      "confidence": "C",
+      "level": "低",
+      "label": "Flask render_template（模板文件）",
+      "advice": "模板文件本身安全，风险主要在传入的变量；低危占位。"
+    },
+    {
+      "id": "ssti.jinja2.Template.render_stream",
+      "vuln": "SSTI",
+      "pattern": "jinja2.Template.generate",
+      "confidence": "C",
+      "level": "中",
+      "label": "Jinja2 Template.generate 流式渲染",
+      "advice": "同 render，模板字符串不可信时存在 SSTI。"
+    },
+    {
+      "id": "ssti.jinja2.Environment.compile",
+      "vuln": "SSTI",
+      "pattern": "jinja2.Environment.compile",
+      "confidence": "C",
+      "level": "低",
+      "label": "Jinja2 Environment.compile 编译模板",
+      "advice": "编译期解析模板字符串，不可信输入需过滤。"
+    },
+    {
+      "id": "ssti.mako.Template.render_unicode",
+      "vuln": "SSTI",
+      "pattern": "mako.template.Template.render_unicode",
+      "confidence": "C",
+      "level": "中",
+      "label": "Mako render_unicode 渲染",
+      "advice": "同 Mako 渲染，模板不可信时可执行表达式。"
+    },
+    {
+      "id": "ssti.mako.Template.render_body",
+      "vuln": "SSTI",
+      "pattern": "mako.template.Template.render_body",
+      "confidence": "C",
+      "level": "低",
+      "label": "Mako render_body",
+      "advice": "同上。"
+    },
+    {
+      "id": "ssti.django.loader.get_template",
+      "vuln": "SSTI",
+      "pattern": "django.template.loader.get_template",
+      "confidence": "C",
+      "level": "低",
+      "label": "Django get_template 按名加载",
+      "advice": "模板名可控时存在路径风险。"
+    },
+    {
+      "id": "ssti.django.loader.select_template",
+      "vuln": "SSTI",
+      "pattern": "django.template.loader.select_template",
+      "confidence": "C",
+      "level": "低",
+      "label": "Django select_template",
+      "advice": "模板名列表可控时需校验。"
+    },
+    {
+      "id": "ssti.tornado.TemplateLoader",
+      "vuln": "SSTI",
+      "pattern": "tornado.template.Loader",
+      "confidence": "C",
+      "level": "低",
+      "label": "Tornado TemplateLoader",
+      "advice": "加载目录需限制在可信模板根内。"
+    },
+    {
+      "id": "ssti.chameleon.PageTemplateFile2",
+      "vuln": "SSTI",
+      "pattern": "chameleon.PageTemplate",
+      "confidence": "C",
+      "level": "低",
+      "label": "Chameleon PageTemplate 基类",
+      "advice": "模板表达式不可信时需评估。"
+    },
+    {
+      "id": "ssti.jinja2.BaseLoader",
+      "vuln": "SSTI",
+      "pattern": "jinja2.BaseLoader",
+      "confidence": "C",
+      "level": "低",
+      "label": "Jinja2 BaseLoader 自定义加载器",
+      "advice": "自定义加载器读取来源需校验。"
+    },
+    {
+      "id": "sql.execute",
+      "vuln": "SQL注入",
+      "pattern": "execute",
+      "confidence": "B",
+      "level": "高",
+      "label": "SQL execute 执行语句",
+      "advice": "使用参数化查询（占位符 ? / %s），禁止把外部输入拼进 SQL 字符串。"
+    },
+    {
+      "id": "sql.executemany",
+      "vuln": "SQL注入",
+      "pattern": "executemany",
+      "confidence": "B",
+      "level": "高",
+      "label": "SQL executemany 批量执行",
+      "advice": "批量参数同样应走占位符，避免拼接外部输入。"
+    },
+    {
+      "id": "sql.executescript",
+      "vuln": "SQL注入",
+      "pattern": "executescript",
+      "confidence": "B",
+      "level": "高",
+      "label": "SQL executescript 执行脚本",
+      "advice": "脚本内容不可由外部输入拼接。"
+    },
+    {
+      "id": "sql.cursor.execute",
+      "vuln": "SQL注入",
+      "pattern": "cursor.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "cursor.execute 执行 SQL",
+      "advice": "参数化查询，禁止拼接外部输入。"
+    },
+    {
+      "id": "sql.cursor.executemany",
+      "vuln": "SQL注入",
+      "pattern": "cursor.executemany",
+      "confidence": "C",
+      "level": "高",
+      "label": "cursor.executemany 批量执行",
+      "advice": "批量参数走占位符，禁止拼接外部输入。"
+    },
+    {
+      "id": "sql.sqlalchemy.text",
+      "vuln": "SQL注入",
+      "pattern": "sqlalchemy.text",
+      "confidence": "B",
+      "level": "高",
+      "label": "SQLAlchemy text() 拼接原生 SQL",
+      "advice": "text() 内拼接外部输入存在注入；应使用绑定参数 :param。"
+    },
+    {
+      "id": "sql.sqlalchemy.execute",
+      "vuln": "SQL注入",
+      "pattern": "sqlalchemy.engine.Connection.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "SQLAlchemy Connection.execute 原生语句",
+      "advice": "原生语句不可由外部输入拼接。"
+    },
+    {
+      "id": "sql.sqlalchemy.from_statement",
+      "vuln": "SQL注入",
+      "pattern": "sqlalchemy.orm.Query.from_statement",
+      "confidence": "C",
+      "level": "中",
+      "label": "Query.from_statement 原生语句",
+      "advice": "from_statement 中的原生 SQL 需参数化。"
+    },
+    {
+      "id": "sql.django.raw",
+      "vuln": "SQL注入",
+      "pattern": "django.db.models.Manager.raw",
+      "confidence": "B",
+      "level": "高",
+      "instance_method": true,
+      "label": "Django Manager.raw 原生 SQL",
+      "advice": "raw() 原生 SQL 必须用 params 参数占位，禁止拼接外部输入。"
+    },
+    {
+      "id": "sql.django.extra",
+      "vuln": "SQL注入",
+      "pattern": "django.db.models.QuerySet.extra",
+      "confidence": "C",
+      "level": "中",
+      "label": "Django QuerySet.extra 自定义 SQL",
+      "advice": "extra 的 where/select 拼接存在注入，优先用 ORM 方法。"
+    },
+    {
+      "id": "sql.orm.execute",
+      "vuln": "SQL注入",
+      "pattern": "Session.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "SQLAlchemy Session.execute 执行语句",
+      "advice": "Session.execute 原生语句需参数化。"
+    },
+    {
+      "id": "sql.aiosqlite.execute",
+      "vuln": "SQL注入",
+      "pattern": "aiosqlite.Connection.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "aiosqlite 异步执行 SQL",
+      "advice": "异步连接同样需参数化查询。"
+    },
+    {
+      "id": "sql.psycopg2.execute",
+      "vuln": "SQL注入",
+      "pattern": "psycopg2.cursor.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "psycopg2 执行 SQL",
+      "advice": "PostgreSQL 驱动需用 %s 占位符参数化。"
+    },
+    {
+      "id": "sql.mysql.connector.execute",
+      "vuln": "SQL注入",
+      "pattern": "mysql.connector.cursor.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "MySQL Connector 执行 SQL",
+      "advice": "MySQL 驱动需用 %s 占位符参数化。"
+    },
+    {
+      "id": "sql.pymysql.execute",
+      "vuln": "SQL注入",
+      "pattern": "pymysql.cursor.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "PyMySQL 执行 SQL",
+      "advice": "PyMySQL 需用 %s 占位符参数化。"
+    },
+    {
+      "id": "sql.sqlite3.execute",
+      "vuln": "SQL注入",
+      "pattern": "sqlite3.Connection.execute",
+      "confidence": "C",
+      "level": "高",
+      "label": "sqlite3 Connection.execute 直连执行",
+      "advice": "sqlite3 需用 ? 占位符参数化。"
+    },
+    {
+      "id": "sql.cursor.mogrify",
+      "vuln": "SQL注入",
+      "pattern": "cursor.mogrify",
+      "confidence": "C",
+      "level": "中",
+      "label": "cursor.mogrify 拼接 SQL 语句",
+      "advice": "mogrify 返回拼接后的语句，参数来源不可信时存在注入。"
+    },
+    {
+      "id": "ssrf.requests.get",
+      "vuln": "SSRF",
+      "pattern": "requests.get",
+      "confidence": "A",
+      "level": "高",
+      "label": "requests.get 请求外部地址",
+      "advice": "禁止用外部输入直接构造请求 URL；应对目标地址做白名单校验。"
+    },
+    {
+      "id": "ssrf.requests.post",
+      "vuln": "SSRF",
+      "pattern": "requests.post",
+      "confidence": "A",
+      "level": "高",
+      "label": "requests.post 请求外部地址",
+      "advice": "请求地址需白名单校验，避免被诱导访问内网/元数据服务。"
+    },
+    {
+      "id": "ssrf.requests.put",
+      "vuln": "SSRF",
+      "pattern": "requests.put",
+      "confidence": "B",
+      "level": "高",
+      "label": "requests.put 请求外部地址",
+      "advice": "请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.requests.delete",
+      "vuln": "SSRF",
+      "pattern": "requests.delete",
+      "confidence": "B",
+      "level": "高",
+      "label": "requests.delete 请求外部地址",
+      "advice": "请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.requests.head",
+      "vuln": "SSRF",
+      "pattern": "requests.head",
+      "confidence": "C",
+      "level": "中",
+      "label": "requests.head 请求外部地址",
+      "advice": "请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.requests.options",
+      "vuln": "SSRF",
+      "pattern": "requests.options",
+      "confidence": "C",
+      "level": "中",
+      "label": "requests.options 请求外部地址",
+      "advice": "请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.requests.patch",
+      "vuln": "SSRF",
+      "pattern": "requests.patch",
+      "confidence": "C",
+      "level": "中",
+      "label": "requests.patch 请求外部地址",
+      "advice": "请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.urllib.urlopen",
+      "vuln": "SSRF",
+      "pattern": "urllib.request.urlopen",
+      "confidence": "A",
+      "level": "高",
+      "label": "urllib urlopen 打开地址",
+      "advice": "URL 不可由外部输入直接构造，需白名单与协议校验。"
+    },
+    {
+      "id": "ssrf.urlopen",
+      "vuln": "SSRF",
+      "pattern": "urlopen",
+      "confidence": "B",
+      "level": "高",
+      "label": "urlopen 打开地址",
+      "advice": "URL 需白名单校验。"
+    },
+    {
+      "id": "ssrf.http.client.HTTPConnection",
+      "vuln": "SSRF",
+      "pattern": "http.client.HTTPConnection",
+      "confidence": "C",
+      "level": "中",
+      "label": "HTTPConnection 连接主机",
+      "advice": "主机名/端口不可由外部输入控制。"
+    },
+    {
+      "id": "ssrf.http.client.HTTPSConnection",
+      "vuln": "SSRF",
+      "pattern": "http.client.HTTPSConnection",
+      "confidence": "C",
+      "level": "中",
+      "label": "HTTPSConnection 连接主机",
+      "advice": "主机名/端口不可由外部输入控制。"
+    },
+    {
+      "id": "ssrf.aiohttp.get",
+      "vuln": "SSRF",
+      "pattern": "aiohttp.ClientSession.get",
+      "confidence": "B",
+      "level": "高",
+      "label": "aiohttp ClientSession.get 请求地址",
+      "advice": "异步会话请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.aiohttp.post",
+      "vuln": "SSRF",
+      "pattern": "aiohttp.ClientSession.post",
+      "confidence": "B",
+      "level": "高",
+      "label": "aiohttp ClientSession.post 请求地址",
+      "advice": "异步会话请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.aiohttp.request",
+      "vuln": "SSRF",
+      "pattern": "aiohttp.ClientSession.request",
+      "confidence": "C",
+      "level": "中",
+      "label": "aiohttp ClientSession.request 通用请求",
+      "advice": "请求方法与地址均需校验。"
+    },
+    {
+      "id": "ssrf.httpx.get",
+      "vuln": "SSRF",
+      "pattern": "httpx.get",
+      "confidence": "B",
+      "level": "高",
+      "label": "httpx.get 请求地址",
+      "advice": "HTTPX 请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.httpx.post",
+      "vuln": "SSRF",
+      "pattern": "httpx.post",
+      "confidence": "B",
+      "level": "高",
+      "label": "httpx.post 请求地址",
+      "advice": "HTTPX 请求地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.httpx.Client",
+      "vuln": "SSRF",
+      "pattern": "httpx.Client",
+      "confidence": "C",
+      "level": "中",
+      "label": "httpx.Client 基础 URL",
+      "advice": "Client base_url 不可由外部输入控制。"
+    },
+    {
+      "id": "ssrf.urllib.request.urlretrieve",
+      "vuln": "SSRF",
+      "pattern": "urllib.request.urlretrieve",
+      "confidence": "C",
+      "level": "中",
+      "label": "urlretrieve 下载远程资源",
+      "advice": "远程 URL 需白名单校验，避免下载内网/恶意资源。"
+    },
+    {
+      "id": "ssrf.urlparse.urlopen",
+      "vuln": "SSRF",
+      "pattern": "urllib2.urlopen",
+      "confidence": "C",
+      "level": "中",
+      "label": "urllib2.urlopen 打开地址（Py2 兼容）",
+      "advice": "URL 需白名单与协议校验。"
+    },
+    {
+      "id": "ssrf.websocket.connect",
+      "vuln": "SSRF",
+      "pattern": "websocket.create_connection",
+      "confidence": "C",
+      "level": "中",
+      "label": "websocket.create_connection 连接地址",
+      "advice": "WS 地址不可由外部输入控制，避免连接内网服务。"
+    },
+    {
+      "id": "ssrf.ws4py.connect",
+      "vuln": "SSRF",
+      "pattern": "ws4py.client.WebSocketClient",
+      "confidence": "C",
+      "level": "低",
+      "label": "ws4py WebSocketClient 连接地址",
+      "advice": "WS 目标地址需校验。"
+    },
+    {
+      "id": "ssrf.socket.connect",
+      "vuln": "SSRF",
+      "pattern": "socket.connect",
+      "confidence": "C",
+      "level": "中",
+      "label": "socket.connect 连接主机",
+      "advice": "原生 socket 目标 host/port 不可由外部输入控制。"
+    },
+    {
+      "id": "ssrf.socket.create_connection",
+      "vuln": "SSRF",
+      "pattern": "socket.create_connection",
+      "confidence": "C",
+      "level": "中",
+      "label": "socket.create_connection 连接主机",
+      "advice": "目标地址需白名单校验。"
+    },
+    {
+      "id": "ssrf.tornado.httpclient",
+      "vuln": "SSRF",
+      "pattern": "tornado.httpclient.AsyncHTTPClient.fetch",
+      "confidence": "C",
+      "level": "中",
+      "label": "Tornado AsyncHTTPClient.fetch",
+      "advice": "fetch 目标 URL 需白名单校验。"
+    },
+    {
+      "id": "path.open",
+      "vuln": "路径穿越",
+      "pattern": "open",
+      "confidence": "B",
+      "level": "高",
+      "label": "open 打开文件路径",
+      "advice": "对路径做规范化与白名单校验，限制在允许目录范围内，防止 ../ 穿越。"
+    },
+    {
+      "id": "path.os.remove",
+      "vuln": "路径穿越",
+      "pattern": "os.remove",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.remove 删除文件",
+      "advice": "删除路径需限制在可信目录，避免穿越删除关键文件。"
+    },
+    {
+      "id": "path.os.unlink",
+      "vuln": "路径穿越",
+      "pattern": "os.unlink",
+      "confidence": "B",
+      "level": "高",
+      "label": "os.unlink 删除文件",
+      "advice": "删除路径需限制在可信目录。"
+    },
+    {
+      "id": "path.os.rmdir",
+      "vuln": "路径穿越",
+      "pattern": "os.rmdir",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.rmdir 删除目录",
+      "advice": "目录路径需校验，避免穿越删除。"
+    },
+    {
+      "id": "path.os.rename",
+      "vuln": "路径穿越",
+      "pattern": "os.rename",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.rename 重命名",
+      "advice": "源/目标路径均需限制在可信目录。"
+    },
+    {
+      "id": "path.os.makedirs",
+      "vuln": "路径穿越",
+      "pattern": "os.makedirs",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.makedirs 创建目录",
+      "advice": "目录路径需校验，避免穿越写入。"
+    },
+    {
+      "id": "path.os.mkdir",
+      "vuln": "路径穿越",
+      "pattern": "os.mkdir",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.mkdir 创建目录",
+      "advice": "目录路径需校验，避免穿越写入。"
+    },
+    {
+      "id": "path.os.removedirs",
+      "vuln": "路径穿越",
+      "pattern": "os.removedirs",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.removedirs 递归删除目录",
+      "advice": "递归删除路径需严格限制在可信目录。"
+    },
+    {
+      "id": "path.os.replace",
+      "vuln": "路径穿越",
+      "pattern": "os.replace",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.replace 替换文件",
+      "advice": "源/目标路径均需校验，避免覆盖穿越到系统文件。"
+    },
+    {
+      "id": "path.os.link",
+      "vuln": "路径穿越",
+      "pattern": "os.link",
+      "confidence": "C",
+      "level": "低",
+      "label": "os.link 创建硬链接",
+      "advice": "链接目标路径需校验。"
+    },
+    {
+      "id": "path.os.symlink",
+      "vuln": "路径穿越",
+      "pattern": "os.symlink",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.symlink 创建软链接",
+      "advice": "软链接目标可被利用做路径逃逸，需校验路径。"
+    },
+    {
+      "id": "path.os.listdir",
+      "vuln": "路径穿越",
+      "pattern": "os.listdir",
+      "confidence": "C",
+      "level": "低",
+      "label": "os.listdir 列目录",
+      "advice": "目录可控时可泄露目录结构，建议限制在可信根内。"
+    },
+    {
+      "id": "path.os.scandir",
+      "vuln": "路径穿越",
+      "pattern": "os.scandir",
+      "confidence": "C",
+      "level": "低",
+      "label": "os.scandir 扫描目录",
+      "advice": "扫描目录需限制在可信根内。"
+    },
+    {
+      "id": "path.os.chmod",
+      "vuln": "路径穿越",
+      "pattern": "os.chmod",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.chmod 修改权限",
+      "advice": "文件路径需校验，避免穿越修改关键文件权限。"
+    },
+    {
+      "id": "path.os.chown",
+      "vuln": "路径穿越",
+      "pattern": "os.chown",
+      "confidence": "C",
+      "level": "中",
+      "label": "os.chown 修改属主",
+      "advice": "文件路径需校验。"
+    },
+    {
+      "id": "path.os.utime",
+      "vuln": "路径穿越",
+      "pattern": "os.utime",
+      "confidence": "C",
+      "level": "低",
+      "label": "os.utime 修改时间戳",
+      "advice": "文件路径需校验。"
+    },
+    {
+      "id": "path.shutil.copy",
+      "vuln": "路径穿越",
+      "pattern": "shutil.copy",
+      "confidence": "B",
+      "level": "高",
+      "label": "shutil.copy 复制文件",
+      "advice": "源/目标路径需校验，避免穿越读写。"
+    },
+    {
+      "id": "path.shutil.copyfile",
+      "vuln": "路径穿越",
+      "pattern": "shutil.copyfile",
+      "confidence": "B",
+      "level": "高",
+      "label": "shutil.copyfile 复制文件",
+      "advice": "源/目标路径需校验。"
+    },
+    {
+      "id": "path.shutil.move",
+      "vuln": "路径穿越",
+      "pattern": "shutil.move",
+      "confidence": "B",
+      "level": "高",
+      "label": "shutil.move 移动文件",
+      "advice": "移动路径需校验，避免穿越覆盖。"
+    },
+    {
+      "id": "path.shutil.rmtree",
+      "vuln": "路径穿越",
+      "pattern": "shutil.rmtree",
+      "confidence": "B",
+      "level": "高",
+      "label": "shutil.rmtree 递归删除目录",
+      "advice": "删除根目录需严格校验，禁止外部输入直接作为 rmtree 目标。"
+    },
+    {
+      "id": "path.shutil.make_archive",
+      "vuln": "路径穿越",
+      "pattern": "shutil.make_archive",
+      "confidence": "C",
+      "level": "中",
+      "label": "shutil.make_archive 打包目录",
+      "advice": "打包根目录与归档路径需校验，防目录遍历。"
+    },
+    {
+      "id": "path.Path.read_text",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.read_text",
+      "confidence": "C",
+      "level": "中",
+      "label": "Path.read_text 按路径读文本",
+      "advice": "Path 路径需规范化并限制在可信目录。"
+    },
+    {
+      "id": "path.Path.read_bytes",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.read_bytes",
+      "confidence": "C",
+      "level": "中",
+      "label": "Path.read_bytes 按路径读字节",
+      "advice": "Path 路径需校验。"
+    },
+    {
+      "id": "path.Path.write_text",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.write_text",
+      "confidence": "C",
+      "level": "中",
+      "label": "Path.write_text 按路径写文本",
+      "advice": "写入路径需校验，防穿越写文件。"
+    },
+    {
+      "id": "path.Path.write_bytes",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.write_bytes",
+      "confidence": "C",
+      "level": "中",
+      "label": "Path.write_bytes 按路径写字节",
+      "advice": "写入路径需校验。"
+    },
+    {
+      "id": "path.Path.unlink",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.unlink",
+      "confidence": "C",
+      "level": "中",
+      "label": "Path.unlink 删除文件",
+      "advice": "删除路径需校验。"
+    },
+    {
+      "id": "path.Path.mkdir",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.mkdir",
+      "confidence": "C",
+      "level": "低",
+      "label": "Path.mkdir 创建目录",
+      "advice": "目录路径需校验。"
+    },
+    {
+      "id": "path.Path.glob",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.glob",
+      "confidence": "C",
+      "level": "低",
+      "label": "Path.glob 模式匹配路径",
+      "advice": "glob 模式含外部输入时可遍历目录，需限制根目录。"
+    },
+    {
+      "id": "path.os.path.join",
+      "vuln": "路径穿越",
+      "pattern": "os.path.join",
+      "confidence": "C",
+      "level": "低",
+      "label": "os.path.join 拼接路径",
+      "advice": "拼接后需规范化并校验仍在可信根内；绝对路径会覆盖前缀。"
+    },
+    {
+      "id": "xxe.etree.parse",
+      "vuln": "XXE",
+      "pattern": "xml.etree.ElementTree.parse",
+      "confidence": "B",
+      "level": "高",
+      "label": "ElementTree.parse 解析 XML（外部实体风险）",
+      "advice": "ElementTree 对外部实体支持有限，但不可信 XML 建议改用 defusedxml；关闭 DTD 与外部实体。"
+    },
+    {
+      "id": "xxe.etree.fromstring",
+      "vuln": "XXE",
+      "pattern": "xml.etree.ElementTree.fromstring",
+      "confidence": "B",
+      "level": "高",
+      "label": "ElementTree.fromstring 解析 XML 片段",
+      "advice": "不可信 XML 片段建议用 defusedxml；禁止解析含外部实体的 DTD。"
+    },
+    {
+      "id": "xxe.lxml.parse",
+      "vuln": "XXE",
+      "pattern": "lxml.etree.parse",
+      "confidence": "A",
+      "level": "严重",
+      "label": "lxml etree.parse 解析 XML",
+      "advice": "lxml 默认可能解析外部实体；需设置 resolve_entities=False 或用 defusedxml 封装。"
+    },
+    {
+      "id": "xxe.lxml.fromstring",
+      "vuln": "XXE",
+      "pattern": "lxml.etree.fromstring",
+      "confidence": "A",
+      "level": "严重",
+      "label": "lxml etree.fromstring 解析 XML 片段",
+      "advice": "lxml 需显式关闭外部实体解析；不可信 XML 用 defusedxml。"
+    },
+    {
+      "id": "xxe.lxml.objectify",
+      "vuln": "XXE",
+      "pattern": "lxml.objectify.fromstring",
+      "confidence": "C",
+      "level": "中",
+      "label": "lxml objectify.fromstring",
+      "advice": "objectify 同样经 lxml 解析，注意外部实体风险。"
+    },
+    {
+      "id": "xxe.sax.parse",
+      "vuln": "XXE",
+      "pattern": "xml.sax.parse",
+      "confidence": "C",
+      "level": "中",
+      "label": "xml.sax.parse SAX 解析 XML",
+      "advice": "SAX 解析器需关闭外部实体与 DTD 加载。"
+    },
+    {
+      "id": "xxe.sax.parseString",
+      "vuln": "XXE",
+      "pattern": "xml.sax.parseString",
+      "confidence": "C",
+      "level": "中",
+      "label": "xml.sax.parseString 解析 XML 片段",
+      "advice": "SAX 解析需关闭外部实体。"
+    },
+    {
+      "id": "xxe.minidom.parse",
+      "vuln": "XXE",
+      "pattern": "xml.dom.minidom.parse",
+      "confidence": "C",
+      "level": "中",
+      "label": "minidom.parse 解析 XML",
+      "advice": "DOM 解析器需限制外部实体；不可信 XML 用 defusedxml。"
+    },
+    {
+      "id": "xxe.pulldom.parse",
+      "vuln": "XXE",
+      "pattern": "xml.dom.pulldom.parse",
+      "confidence": "C",
+      "level": "中",
+      "label": "pulldom.parse 解析 XML",
+      "advice": "渐进式 DOM 解析同样注意外部实体。"
+    },
+    {
+      "id": "xxe.xmltodict.parse",
+      "vuln": "XXE",
+      "pattern": "xmltodict.parse",
+      "confidence": "B",
+      "level": "高",
+      "label": "xmltodict.parse 解析 XML 到字典",
+      "advice": "xmltodict 底层解析器需关闭外部实体；不可信 XML 谨慎使用。"
+    },
+    {
+      "id": "xxe.defusedxml.guard",
+      "vuln": "XXE",
+      "pattern": "defusedxml.ElementTree.parse",
+      "confidence": "A",
+      "level": "安全",
+      "label": "defusedxml 安全 XML 解析（防护项）",
+      "advice": "defusedxml 已禁用外部实体与 DTD，属安全写法，仅作对照记录。"
+    },
+    {
+      "id": "xss.flask.response",
+      "vuln": "XSS",
+      "pattern": "flask.Response",
+      "confidence": "B",
+      "level": "高",
+      "label": "Flask Response 直接返回 HTML",
+      "advice": "响应体含外部输入时需转义（MarkupSafe escape），避免反射型 XSS。"
+    },
+    {
+      "id": "xss.flask.make_response",
+      "vuln": "XSS",
+      "pattern": "flask.make_response",
+      "confidence": "C",
+      "level": "中",
+      "label": "flask.make_response 构造响应",
+      "advice": "响应内容含外部输入需转义。"
+    },
+    {
+      "id": "xss.django.http.HttpResponse",
+      "vuln": "XSS",
+      "pattern": "django.http.HttpResponse",
+      "confidence": "B",
+      "level": "高",
+      "label": "Django HttpResponse 直接返回内容",
+      "advice": "HttpResponse 不会自动转义；外部输入需用 escape 或模板自动转义。"
+    },
+    {
+      "id": "xss.django.JsonResponse",
+      "vuln": "XSS",
+      "pattern": "django.http.JsonResponse",
+      "confidence": "C",
+      "level": "低",
+      "label": "Django JsonResponse",
+      "advice": "JSON 响应需正确设置 Content-Type，避免浏览器按 HTML 解析。"
+    },
+    {
+      "id": "xss.fastapi.HTMLResponse",
+      "vuln": "XSS",
+      "pattern": "fastapi.responses.HTMLResponse",
+      "confidence": "B",
+      "level": "高",
+      "label": "FastAPI HTMLResponse 返回 HTML",
+      "advice": "HTML 响应中的外部输入必须转义。"
+    },
+    {
+      "id": "xss.starlette.HTMLResponse",
+      "vuln": "XSS",
+      "pattern": "starlette.responses.HTMLResponse",
+      "confidence": "C",
+      "level": "中",
+      "label": "Starlette HTMLResponse 返回 HTML",
+      "advice": "响应内容含外部输入需转义。"
+    },
+    {
+      "id": "xss.tornado.write",
+      "vuln": "XSS",
+      "pattern": "RequestHandler.write",
+      "confidence": "B",
+      "level": "高",
+      "instance_method": true,
+      "label": "Tornado write 直接输出响应体",
+      "advice": "write 输出含外部输入需转义，避免 XSS。"
+    },
+    {
+      "id": "xss.render_template_string",
+      "vuln": "XSS",
+      "pattern": "flask.render_template_string",
+      "confidence": "C",
+      "level": "中",
+      "label": "render_template_string 拼接模板字符串",
+      "advice": "模板字符串内外部输入需经转义/自动转义，避免注入脚本。"
+    },
+    {
+      "id": "xss.markup.unescape",
+      "vuln": "XSS",
+      "pattern": "markupsafe.Markup",
+      "confidence": "B",
+      "level": "中",
+      "label": "Markup 标记为安全 HTML（跳过转义）",
+      "advice": "Markup 会关闭自动转义；包裹外部输入等于放弃 XSS 防护，需确认内容已净化。"
+    },
+    {
+      "id": "xss.markupsafe.escape",
+      "vuln": "XSS",
+      "pattern": "markupsafe.escape",
+      "confidence": "A",
+      "level": "安全",
+      "label": "MarkupSafe escape HTML 转义（防护项）",
+      "advice": "escape 已转义 HTML 特殊字符，属安全写法。"
+    },
+    {
+      "id": "cmd.os.system_popen2",
+      "vuln": "命令注入",
+      "pattern": "os.popen2",
+      "confidence": "C",
+      "level": "高",
+      "label": "os.popen2 启动 shell 子进程",
+      "advice": "避免通过 shell 执行外部命令；如需调用程序，请用 subprocess.run 并传参数列表、shell=False。"
+    },
+    {
+      "id": "ssrf.httpx.request",
+      "vuln": "SSRF",
+      "pattern": "httpx.request",
+      "confidence": "C",
+      "level": "高",
+      "label": "httpx.request 请求外部地址",
+      "advice": "请求地址应做白名单校验，避免由用户输入直接控制 URL 发起内网/本地请求。"
+    },
+    {
+      "id": "ssrf.urllib.urlretrieve",
+      "vuln": "SSRF",
+      "pattern": "urllib.request.urlretrieve",
+      "confidence": "C",
+      "level": "中",
+      "label": "urlretrieve 下载远程资源",
+      "advice": "下载地址需校验主机与协议，防止 SSRF 与任意文件落地。"
+    },
+    {
+      "id": "path.pathlib.Path.open",
+      "vuln": "路径穿越",
+      "pattern": "pathlib.Path.open",
+      "confidence": "C",
+      "level": "高",
+      "label": "Path.open 打开文件路径",
+      "advice": "打开文件前应规范化路径并限制在允许的目录内，防止 ../ 穿越读取任意文件。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "src.flask.args.get",
+      "kind": "web",
+      "pattern": "request.args.get",
+      "confidence": "A",
+      "label": "Flask 查询参数 request.args.get"
+    },
+    {
+      "id": "src.flask.args",
+      "kind": "web",
+      "pattern": "request.args",
+      "confidence": "B",
+      "label": "Flask 查询参数 request.args"
+    },
+    {
+      "id": "src.flask.form.get",
+      "kind": "web",
+      "pattern": "request.form.get",
+      "confidence": "A",
+      "label": "Flask 表单 request.form.get"
+    },
+    {
+      "id": "src.flask.form",
+      "kind": "web",
+      "pattern": "request.form",
+      "confidence": "B",
+      "label": "Flask 表单 request.form"
+    },
+    {
+      "id": "src.flask.values.get",
+      "kind": "web",
+      "pattern": "request.values.get",
+      "confidence": "B",
+      "label": "Flask 参数 request.values.get"
+    },
+    {
+      "id": "src.flask.json",
+      "kind": "web",
+      "pattern": "request.json",
+      "confidence": "A",
+      "label": "Flask JSON body request.json"
+    },
+    {
+      "id": "src.flask.data",
+      "kind": "web",
+      "pattern": "request.data",
+      "confidence": "A",
+      "label": "Flask 原始 body request.data"
+    },
+    {
+      "id": "src.flask.body",
+      "kind": "web",
+      "pattern": "request.get_data",
+      "confidence": "B",
+      "label": "Flask get_data 原始 body"
+    },
+    {
+      "id": "src.flask.headers",
+      "kind": "web",
+      "pattern": "request.headers",
+      "confidence": "B",
+      "label": "Flask 请求头 request.headers"
+    },
+    {
+      "id": "src.flask.cookies",
+      "kind": "web",
+      "pattern": "request.cookies",
+      "confidence": "B",
+      "label": "Flask Cookie request.cookies"
+    },
+    {
+      "id": "src.flask.files",
+      "kind": "web",
+      "pattern": "request.files",
+      "confidence": "B",
+      "label": "Flask 上传文件 request.files"
+    },
+    {
+      "id": "src.flask.endpoint",
+      "kind": "web",
+      "pattern": "request.view_args",
+      "confidence": "C",
+      "label": "Flask 路由参数 view_args"
+    },
+    {
+      "id": "src.django.GET.get",
+      "kind": "web",
+      "pattern": "request.GET.get",
+      "confidence": "A",
+      "label": "Django 查询参数 request.GET.get"
+    },
+    {
+      "id": "src.django.POST.get",
+      "kind": "web",
+      "pattern": "request.POST.get",
+      "confidence": "A",
+      "label": "Django 表单 request.POST.get"
+    },
+    {
+      "id": "src.django.body",
+      "kind": "web",
+      "pattern": "request.body",
+      "confidence": "A",
+      "label": "Django 原始 body request.body"
+    },
+    {
+      "id": "src.django.data",
+      "kind": "web",
+      "pattern": "request.data",
+      "confidence": "B",
+      "label": "Django REST framework request.data"
+    },
+    {
+      "id": "src.django.COOKIES",
+      "kind": "web",
+      "pattern": "request.COOKIES",
+      "confidence": "B",
+      "label": "Django Cookie request.COOKIES"
+    },
+    {
+      "id": "src.django.META",
+      "kind": "web",
+      "pattern": "request.META",
+      "confidence": "C",
+      "label": "Django META 请求头"
+    },
+    {
+      "id": "src.django.FILES",
+      "kind": "web",
+      "pattern": "request.FILES",
+      "confidence": "B",
+      "label": "Django 上传文件 request.FILES"
+    },
+    {
+      "id": "src.fastapi.query",
+      "kind": "web",
+      "pattern": "Query",
+      "confidence": "C",
+      "label": "FastAPI Query 参数（需结合函数签名）"
+    },
+    {
+      "id": "src.fastapi.body",
+      "kind": "web",
+      "pattern": "Body",
+      "confidence": "C",
+      "label": "FastAPI Body 参数（需结合函数签名）"
+    },
+    {
+      "id": "src.fastapi.request",
+      "kind": "web",
+      "pattern": "Request",
+      "confidence": "C",
+      "label": "FastAPI Request 对象（需结合属性访问）"
+    },
+    {
+      "id": "src.tornado.get_argument",
+      "kind": "web",
+      "pattern": "RequestHandler.get_argument",
+      "confidence": "B",
+      "instance_method": true,
+      "label": "Tornado get_argument"
+    },
+    {
+      "id": "src.tornado.get_arguments",
+      "kind": "web",
+      "pattern": "RequestHandler.get_arguments",
+      "confidence": "B",
+      "instance_method": true,
+      "label": "Tornado get_arguments"
+    },
+    {
+      "id": "src.tornado.get_body_argument",
+      "kind": "web",
+      "pattern": "RequestHandler.get_body_argument",
+      "confidence": "B",
+      "label": "Tornado get_body_argument"
+    },
+    {
+      "id": "src.tornado.request",
+      "kind": "web",
+      "pattern": "self.request.body",
+      "confidence": "C",
+      "label": "Tornado request.body"
+    },
+    {
+      "id": "src.aiohttp.query",
+      "kind": "web",
+      "pattern": "request.query",
+      "confidence": "B",
+      "label": "aiohttp request.query"
+    },
+    {
+      "id": "src.aiohttp.json",
+      "kind": "web",
+      "pattern": "request.json",
+      "confidence": "B",
+      "label": "aiohttp request.json()"
+    },
+    {
+      "id": "src.aiohttp.text",
+      "kind": "web",
+      "pattern": "request.text",
+      "confidence": "B",
+      "label": "aiohttp request.text()"
+    },
+    {
+      "id": "src.aiohttp.match_info",
+      "kind": "web",
+      "pattern": "request.match_info",
+      "confidence": "C",
+      "label": "aiohttp 路由参数 match_info"
+    },
+    {
+      "id": "src.starlette.query",
+      "kind": "web",
+      "pattern": "request.query_params",
+      "confidence": "B",
+      "label": "Starlette query_params"
+    },
+    {
+      "id": "src.starlette.body",
+      "kind": "web",
+      "pattern": "request.body",
+      "confidence": "B",
+      "label": "Starlette request.body"
+    },
+    {
+      "id": "src.starlette.json",
+      "kind": "web",
+      "pattern": "request.json",
+      "confidence": "B",
+      "label": "Starlette request.json()"
+    },
+    {
+      "id": "src.bottle.request.query",
+      "kind": "web",
+      "pattern": "request.query",
+      "confidence": "C",
+      "label": "Bottle request.query"
+    },
+    {
+      "id": "src.bottle.request.forms",
+      "kind": "web",
+      "pattern": "request.forms",
+      "confidence": "C",
+      "label": "Bottle request.forms"
+    },
+    {
+      "id": "src.bottle.request.body",
+      "kind": "web",
+      "pattern": "request.body",
+      "confidence": "C",
+      "label": "Bottle request.body"
+    },
+    {
+      "id": "src.quart.args",
+      "kind": "web",
+      "pattern": "request.args",
+      "confidence": "C",
+      "label": "Quart request.args"
+    },
+    {
+      "id": "src.quart.json",
+      "kind": "web",
+      "pattern": "request.json",
+      "confidence": "C",
+      "label": "Quart request.json"
+    },
+    {
+      "id": "src.cli.argv",
+      "kind": "cli",
+      "pattern": "sys.argv",
+      "confidence": "A",
+      "label": "命令行参数 sys.argv"
+    },
+    {
+      "id": "src.cli.argparse",
+      "kind": "cli",
+      "pattern": "parse_args",
+      "confidence": "C",
+      "label": "argparse 解析结果（需结合变量）"
+    },
+    {
+      "id": "src.cli.input",
+      "kind": "cli",
+      "pattern": "input",
+      "confidence": "A",
+      "label": "交互式 input() 输入"
+    },
+    {
+      "id": "src.cli.fileinput",
+      "kind": "cli",
+      "pattern": "fileinput.input",
+      "confidence": "C",
+      "label": "fileinput 读取文件/标准输入"
+    },
+    {
+      "id": "src.env.environ.get",
+      "kind": "env",
+      "pattern": "os.environ.get",
+      "confidence": "B",
+      "label": "环境变量 os.environ.get"
+    },
+    {
+      "id": "src.env.environ",
+      "kind": "env",
+      "pattern": "os.environ",
+      "confidence": "C",
+      "label": "环境变量 os.environ"
+    },
+    {
+      "id": "src.env.getenv",
+      "kind": "env",
+      "pattern": "os.getenv",
+      "confidence": "B",
+      "label": "os.getenv 环境变量"
+    },
+    {
+      "id": "src.file.read",
+      "kind": "file",
+      "pattern": "open.read",
+      "confidence": "C",
+      "label": "文件读取 open().read()（路径可控时）"
+    },
+    {
+      "id": "src.file.readlines",
+      "kind": "file",
+      "pattern": "open.readlines",
+      "confidence": "C",
+      "label": "文件读取 readlines()"
+    },
+    {
+      "id": "src.net.recv",
+      "kind": "net",
+      "pattern": "socket.recv",
+      "confidence": "C",
+      "label": "网络 socket.recv 接收数据"
+    },
+    {
+      "id": "src.net.recvfrom",
+      "kind": "net",
+      "pattern": "socket.recvfrom",
+      "confidence": "C",
+      "label": "UDP socket.recvfrom"
+    },
+    {
+      "id": "src.net.read",
+      "kind": "net",
+      "pattern": "http.client.response.read",
+      "confidence": "C",
+      "label": "HTTP 响应体读取"
+    },
+    {
+      "id": "src.db.cursor.fetch",
+      "kind": "db",
+      "pattern": "cursor.fetchone",
+      "confidence": "C",
+      "label": "数据库查询结果 fetchone"
+    },
+    {
+      "id": "src.db.cursor.fetchall",
+      "kind": "db",
+      "pattern": "cursor.fetchall",
+      "confidence": "C",
+      "label": "数据库查询结果 fetchall"
+    },
+    {
+      "id": "src.db.cursor.fetchmany",
+      "kind": "db",
+      "pattern": "cursor.fetchmany",
+      "confidence": "C",
+      "label": "数据库查询结果 fetchmany"
+    },
+    {
+      "id": "src.cache.get",
+      "kind": "db",
+      "pattern": "cache.get",
+      "confidence": "C",
+      "label": "缓存读取 cache.get（不可信缓存时）"
+    },
+    {
+      "id": "src.fastapi.query_param",
+      "kind": "web",
+      "pattern": "request.query_params.get",
+      "confidence": "B",
+      "label": "FastAPI/Starlette query_params.get"
+    },
+    {
+      "id": "src.fastapi.path_param",
+      "kind": "web",
+      "pattern": "request.path_params",
+      "confidence": "C",
+      "label": "FastAPI 路由参数 path_params"
+    },
+    {
+      "id": "src.starlette.form",
+      "kind": "web",
+      "pattern": "request.form",
+      "confidence": "B",
+      "label": "Starlette request.form"
+    },
+    {
+      "id": "src.starlette.files",
+      "kind": "web",
+      "pattern": "request.files",
+      "confidence": "C",
+      "label": "Starlette 上传文件 request.files"
+    },
+    {
+      "id": "src.tornado.body_args",
+      "kind": "web",
+      "pattern": "RequestHandler.get_body_arguments",
+      "confidence": "C",
+      "instance_method": true,
+      "label": "Tornado get_body_arguments"
+    },
+    {
+      "id": "src.upload.filename",
+      "kind": "file",
+      "pattern": "FileStorage.filename",
+      "confidence": "B",
+      "label": "上传文件名 FileStorage.filename（路径/文件名可控）"
+    },
+    {
+      "id": "src.upload.filename_attr",
+      "kind": "file",
+      "pattern": "request.files.filename",
+      "confidence": "C",
+      "label": "上传文件 filename 属性"
+    },
+    {
+      "id": "src.header.common",
+      "kind": "web",
+      "pattern": "request.headers.get",
+      "confidence": "B",
+      "label": "请求头 request.headers.get"
+    },
+    {
+      "id": "src.session.get",
+      "kind": "web",
+      "pattern": "session.get",
+      "confidence": "C",
+      "label": "会话 session.get（会话可被篡改时）"
+    },
+    {
+      "id": "src.cookie.get",
+      "kind": "web",
+      "pattern": "request.cookies.get",
+      "confidence": "B",
+      "label": "Cookie request.cookies.get"
+    },
+    {
+      "id": "src.env.environb",
+      "kind": "env",
+      "pattern": "os.environb",
+      "confidence": "C",
+      "label": "环境变量 bytes 形式 environb"
+    },
+    {
+      "id": "src.net.readline",
+      "kind": "net",
+      "pattern": "file.readline",
+      "confidence": "C",
+      "label": "流读取 readline()"
+    },
+    {
+      "id": "src.net.readlines",
+      "kind": "net",
+      "pattern": "file.readlines",
+      "confidence": "C",
+      "label": "流读取 readlines()"
+    },
+    {
+      "id": "src.flask.query_string",
+      "kind": "web",
+      "pattern": "request.query_string",
+      "confidence": "B",
+      "label": "Flask 原始查询串 request.query_string"
+    },
+    {
+      "id": "src.flask.remote_addr",
+      "kind": "net",
+      "pattern": "request.remote_addr",
+      "confidence": "B",
+      "label": "客户端 IP request.remote_addr"
+    },
+    {
+      "id": "src.fastapi.path_params",
+      "kind": "web",
+      "pattern": "request.path_params",
+      "confidence": "B",
+      "label": "FastAPI/Starlette 路由参数 path_params"
+    },
+    {
+      "id": "src.starlette.query_params",
+      "kind": "web",
+      "pattern": "request.query_params",
+      "confidence": "B",
+      "label": "Starlette 查询参数 query_params"
+    },
+    {
+      "id": "src.django.GET",
+      "kind": "web",
+      "pattern": "request.GET",
+      "confidence": "B",
+      "label": "Django 查询参数 request.GET"
+    },
+    {
+      "id": "src.django.POST",
+      "kind": "web",
+      "pattern": "request.POST",
+      "confidence": "B",
+      "label": "Django 表单 request.POST"
+    },
+    {
+      "id": "src.net.recv_into",
+      "kind": "net",
+      "pattern": "socket.recv_into",
+      "confidence": "C",
+      "label": "socket.recv_into 接收网络数据"
+    }
+  ],
+  "sanitizers": [
+    {
+      "id": "san.int",
+      "kind": "numeric",
+      "pattern": "int",
+      "confidence": "A",
+      "label": "int() 数值转换"
+    },
+    {
+      "id": "san.float",
+      "kind": "numeric",
+      "pattern": "float",
+      "confidence": "A",
+      "label": "float() 数值转换"
+    },
+    {
+      "id": "san.bool",
+      "kind": "numeric",
+      "pattern": "bool",
+      "confidence": "B",
+      "label": "bool() 布尔转换"
+    },
+    {
+      "id": "san.str.isdigit",
+      "kind": "numeric",
+      "pattern": "str.isdigit",
+      "confidence": "C",
+      "label": "isdigit 数字校验（粗粒度）"
+    },
+    {
+      "id": "san.html.escape",
+      "kind": "html",
+      "pattern": "html.escape",
+      "confidence": "B",
+      "label": "html.escape HTML 转义"
+    },
+    {
+      "id": "san.markupsafe.escape",
+      "kind": "html",
+      "pattern": "markupsafe.escape",
+      "confidence": "B",
+      "label": "MarkupSafe escape"
+    },
+    {
+      "id": "san.bleach.clean",
+      "kind": "html",
+      "pattern": "bleach.clean",
+      "confidence": "B",
+      "label": "bleach.clean 标签过滤"
+    },
+    {
+      "id": "san.django.escape",
+      "kind": "html",
+      "pattern": "django.utils.html.escape",
+      "confidence": "B",
+      "label": "Django html.escape HTML 转义"
+    },
+    {
+      "id": "san.urllib.parse.quote",
+      "kind": "url",
+      "pattern": "urllib.parse.quote",
+      "confidence": "C",
+      "label": "URL 编码 quote"
+    },
+    {
+      "id": "san.urllib.parse.quote_plus",
+      "kind": "url",
+      "pattern": "urllib.parse.quote_plus",
+      "confidence": "C",
+      "label": "URL 编码 quote_plus"
+    },
+    {
+      "id": "san.os.path.basename",
+      "kind": "path",
+      "pattern": "os.path.basename",
+      "confidence": "B",
+      "label": "basename 取文件名（路径安全）"
+    },
+    {
+      "id": "san.os.path.realpath",
+      "kind": "path",
+      "pattern": "os.path.realpath",
+      "confidence": "B",
+      "label": "realpath 规范化路径"
+    },
+    {
+      "id": "san.os.path.normpath",
+      "kind": "path",
+      "pattern": "os.path.normpath",
+      "confidence": "B",
+      "label": "normpath 规范化路径"
+    },
+    {
+      "id": "san.os.path.abspath",
+      "kind": "path",
+      "pattern": "os.path.abspath",
+      "confidence": "B",
+      "label": "abspath 绝对路径规范化"
+    },
+    {
+      "id": "san.pathlib.Path.name",
+      "kind": "path",
+      "pattern": "Path.name",
+      "confidence": "C",
+      "label": "Path.name 文件名"
+    },
+    {
+      "id": "san.pathlib.Path.resolve",
+      "kind": "path",
+      "pattern": "Path.resolve",
+      "confidence": "C",
+      "label": "Path.resolve 解析绝对路径"
+    },
+    {
+      "id": "san.shlex.quote",
+      "kind": "cmd",
+      "pattern": "shlex.quote",
+      "confidence": "A",
+      "label": "shlex.quote shell 转义"
+    },
+    {
+      "id": "san.shlex.join",
+      "kind": "cmd",
+      "pattern": "shlex.join",
+      "confidence": "A",
+      "label": "shlex.join shell 安全拼接"
+    },
+    {
+      "id": "san.shellescape",
+      "kind": "cmd",
+      "pattern": "pipes.quote",
+      "confidence": "C",
+      "label": "pipes.quote shell 引用转义"
+    },
+    {
+      "id": "san.yaml.safe_load",
+      "kind": "safe_loader",
+      "pattern": "yaml.safe_load",
+      "confidence": "A",
+      "label": "yaml.safe_load 安全加载"
+    },
+    {
+      "id": "san.yaml.SafeLoader",
+      "kind": "safe_loader",
+      "pattern": "yaml.SafeLoader",
+      "confidence": "B",
+      "label": "yaml.SafeLoader 安全加载器"
+    },
+    {
+      "id": "san.json.loads",
+      "kind": "safe_loader",
+      "pattern": "json.loads",
+      "confidence": "B",
+      "label": "json.loads 安全反序列化"
+    },
+    {
+      "id": "san.defusedxml.parse",
+      "kind": "safe_loader",
+      "pattern": "defusedxml.ElementTree.parse",
+      "confidence": "B",
+      "label": "defusedxml 安全 XML 解析"
+    },
+    {
+      "id": "san.defusedxml.fromstring",
+      "kind": "safe_loader",
+      "pattern": "defusedxml.ElementTree.fromstring",
+      "confidence": "C",
+      "label": "defusedxml 安全 XML 片段解析"
+    },
+    {
+      "id": "san.json_dumps",
+      "kind": "json",
+      "pattern": "json.dumps",
+      "confidence": "C",
+      "label": "json.dumps 序列化（输出安全编码）"
+    }
+  ]
+}

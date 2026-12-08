@@ -1,0 +1,3 @@
+# CLI 核心仅使用 Python 标准库，无需第三方依赖。
+# 仅在启动内嵌图形界面（gui.py）时需要 PySide6：
+PySide6>=6.5
